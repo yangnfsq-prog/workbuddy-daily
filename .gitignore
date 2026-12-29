@@ -1,0 +1,11 @@
+# 千万不要提交任何账号、令牌、会话文件
+accounts/
+*.session.json
+*.b64
+.env
+.venv/
+__pycache__/
+*.pyc
+*.log
+*.jsonl
+*.sqlite3
