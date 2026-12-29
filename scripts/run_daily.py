@@ -26,6 +26,10 @@ DOCS = ROOT / "docs"
 STATUS_PATH = DOCS / "status.json"
 PORT = int(os.environ.get("WORKBUDDY_PROXY_PORT", "8787"))
 BASE = os.environ.get("WORKBUDDY_PROXY_URL", f"http://127.0.0.1:{PORT}")
+# When the long-lived local proxy already owns the WorkBuddy session, reuse it
+# instead of starting a second process with the same credentials. Two proxies
+# sharing one token family can make the provider revoke both.
+USE_EXISTING = os.environ.get("WORKBUDDY_USE_EXISTING", "") == "1"
 BEIJING = timezone(timedelta(hours=8))
 
 
@@ -113,7 +117,8 @@ def run_daily() -> int:
     }
     proc: subprocess.Popen | None = None
     try:
-        proc = start_proxy()
+        if not USE_EXISTING:
+            proc = start_proxy()
         ready, health = wait_until_ready()
         if not ready:
             raise RuntimeError("proxy not authenticated: " + json.dumps(health, ensure_ascii=False)[:300])
