@@ -1,140 +1,103 @@
 # WorkBuddy 每日值守
 
-用 **GitHub Actions** 每天自动完成 WorkBuddy 的：
+用 **GitHub Actions** 定时完成 WorkBuddy 的：
 
 - ✅ 每日签到（领取每日积分）
-- 🐱 猫猫旅行（自动出发 / 旅行中等待 / 到达后领奖）
-- 🌐 把脱敏后的状态写入 `docs/status.json`，由 **GitHub Pages** 展示为一个实时看板网站（隐私模式：不显示余额）
+- 🐱 猫猫旅行（自动领养 / 出发 / 旅行中等待 / 到达后领奖）
+- 🌐 把脱敏后的状态写入 `docs/status.json`，由 **GitHub Pages** 展示为看板网站
+
+实现已从 PyPI 的 Python 版 `workbuddy2api` 切换为维护版 **[WorkBuddy2API Panel](https://github.com/misakano7545/workbuddy2api-panel)**（Go，单二进制，使用官方 WorkBuddy 身份与设备令牌机制，解决了国内版第三方反代频繁 401/12153 的问题）。
 
 ## 它是怎么工作的
 
 ```
-GitHub Actions（每 30 分钟）
-   │  1. 从仓库 Secret 还原 WorkBuddy 登录会话
-   │  2. 在 runner 上启动 workbuddy2api 本地代理（127.0.0.1:8787）
-   │  3. 调用代理的管理 API：
-   │       - 查签到状态，未签到则领取
-   │       - 调猫猫旅行状态机（出发/等待/领奖）
-   │  4. 写 docs/status.json 并提交回仓库
+GitHub Actions（每 30 分钟 / workflow_dispatch）
+   │  1. 从 Secret WORKBUDDY_AUTH_B64 还原账号凭证到 panel/auths/
+   │  2. 下载维护版面板 wb2api（linux-amd64 发布包）到 panel/
+   │  3. scripts/run_daily.py：
+   │       - 生成 config.json（仅监听 127.0.0.1，关闭面板自带定时器）
+   │       - 启动 wb2api，等待 /healthz healthy >= 1
+   │       - GET /panel/api/overview 取账号列表
+   │       - 对每个账号 POST /panel/api/accounts/{uid}/checkin
+   │       - POST /panel/api/travel_all 触发一次猫猫旅行巡检
+   │       - 从面板日志解析旅行结果（领养 / 出发 / 待出发 / 已达上限等）
+   │       - 写脱敏后的 docs/status.json
+   │       - 停止面板进程
+   │  4. scripts/privacy_guard.py 隐私扫描
+   │  5. 提交 docs/status.json 回仓库 → Pages 自动更新
    ▼
-GitHub Pages（docs/）──> 打开网站即可看到看板
+看板网站：https://yangnfsq-prog.github.io/workbuddy-daily/
 ```
 
-所有账号信息、令牌只存在于 GitHub 仓库的 Secret 里，不会进入代码和状态文件；公开的看板不显示积分余额、账号 ID、昵称或本机路径。
+账号凭证、UID、昵称、积分余额都不会进入 `status.json`。
 
-## 网站（GitHub Pages）
+## 看板网站
 
-仓库的 `docs/` 目录就是网站：
+- 地址：https://yangnfsq-prog.github.io/workbuddy-daily/
+- 数据：`docs/status.json`，页面每 5 分钟自动刷新
+- 只展示：签到状态（已签到 / 未签到 / 异常）、猫猫旅行状态（未达领养条件 / 已领养 / 已出发 / 旅行中 / 已领奖 / 今日已达上限）、最近更新时间
 
-- `docs/index.html`：纯静态看板（无需构建）
-- `docs/status.json`：每次定时任务更新
-- 页面每 5 分钟自动刷新一次
+## 仓库 Secret 配置
 
-开启方式：仓库 **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / 目录 `/docs`**，保存后访问
-`https://<你的用户名>.github.io/<仓库名>/`。
+仓库 **Settings → Secrets and variables → Actions** 需要两个 Secret：
 
-## 本机计划任务（可选备用，现已停用）
+| Secret | 内容 |
+|---|---|
+| `WORKBUDDY_AUTH_B64` | 维护版账号凭证文件的 base64(zip)。zip 内是 `workbuddy-<uid>.json`（来自面板 `auths/` 目录） |
+| `WORKBUDDY_API_KEY` | 任意随机字符串，用作云端面板的本地 API Key（只在本机回环使用） |
 
-云端 GitHub Actions 已启用并成功运行，本机任务 `WorkBuddy Daily` 已停用，避免双跑和状态提交冲突。需要本机备用方案时可重新启用下面这套：
+旧 Python 版的 `WORKBUDDY_ACCOUNTS_B64` 已删除。
 
-- 任务名：`WorkBuddy Daily`（每 30 分钟）
-- 包装脚本：`D:\workbuddy2api\run-daily-and-publish.ps1`
-- 流程：`run_daily.py`（签到 + 猫猫旅行）→ `privacy_guard.py`（隐私扫描）→ `gh api` 上传 `docs/status.json`
-- 日志：`D:\workbuddy2api\daily-task.out.log`
+### 如何得到新的账号凭证文件
 
-注册命令（Windows PowerShell）：
+1. 本机运行维护版面板（或使用现有 `D:\workbuddy2api-panel\app\wb2api.exe`）
+2. 打开面板 `/panel/` → 添加账号 → OAuth 登录 WorkBuddy；成功后凭证保存为 `auths/workbuddy-<uid>.json`
+3. 只把这个文件打成 zip 再 base64，写入 `WORKBUDDY_AUTH_B64`
+
+PowerShell 示例：
 
 ```powershell
-schtasks /Create /TN "WorkBuddy Daily" /TR "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"D:\workbuddy2api\run-daily-and-publish.ps1\"" /SC MINUTE /MO 30 /ST 00:00 /F
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$auth = 'D:\workbuddy2api-panel\auths\workbuddy-<uid>.json'
+$zip = "$env:TEMP\auth.zip"
+$za = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
+[void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $auth, (Split-Path $auth -Leaf))
+$za.Dispose()
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($zip))
 ```
 
-> GitHub Actions 云端定时是当前主方案：每 30 分钟运行一次，使用仓库 Secret `WORKBUDDY_ACCOUNTS_B64` 还原会话，成功后提交 `docs/status.json`。
+## 工作流文件
 
-## 首次配置（换账号 / Fork 后必做）
+`.github/workflows/daily.yml`：
 
-1. **准备账号会话包**
+- 触发：`schedule` 每 30 分钟（UTC cron `*/30 * * * *`）+ `workflow_dispatch`
+- 权限：`contents: write`（仅用于提交 `docs/status.json`）
+- 步骤：检出 → Python 3.12 → 还原账号 → 下载维护版面板 → 运行 `scripts/run_daily.py` → 隐私扫描 → 提交状态
+- 不监听 `pull_request` / `pull_request_target`，fork 无法读取 Secret
 
-   在你本机已经登录过 workbuddy2api 的机器上（Windows 默认目录）：
+## 本地备用
 
-   ```text
-   C:\Users\<用户>\.workbuddy2api\accounts\
-     ├─ account-acct_xxxx.json   # 含登录令牌，敏感
-     └─ index.json               # 当前活跃账号
-   ```
+本机曾用 `D:\workbuddy2api\run-daily-and-publish.ps1` + 计划任务 `WorkBuddy Daily` 做本地定时；切换到维护版与云端 Actions 后已停用，避免与云端同时使用同一账号导致令牌冲突。维护版本机面板位于：
 
-   把这两个文件打成一个 zip，再转成 base64：
+- 程序：`D:\workbuddy2api-panel\app\wb2api.exe`
+- 配置：`D:\workbuddy2api-panel\app\config.json`（`127.0.0.1:8787`，API Key 供 DSH 的 `workbuddy` provider 使用）
+- 启动脚本：`D:\workbuddy2api\start-proxy.ps1`（开机启动快捷方式指向它）
 
-   ```powershell
-   Add-Type -AssemblyName System.IO.Compression.FileSystem
-   $src = "$env:USERPROFILE\.workbuddy2api\accounts"
-   $zip = "$env:TEMP\accounts.zip"
-   $za = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
-   Get-ChildItem $src -File | Where-Object { $_.Name -like 'account-*.json' -or $_.Name -eq 'index.json' } |
-     ForEach-Object { [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $_.FullName, $_.Name) }
-   $za.Dispose()
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes($zip)) | Set-Content "$env:TEMP\accounts.b64" -NoNewline
-   ```
+## 注意事项
 
-2. **添加 GitHub Secret**
-
-   仓库 **Settings → Secrets and variables → Actions → New repository secret**：
-
-   - 名称：`WORKBUDDY_ACCOUNTS_B64`
-   - 值：上一步 `accounts.b64` 的全部内容（一长串 base64）
-
-3. **开启 Actions 写权限**
-
-   仓库 **Settings → Actions → General → Workflow permissions** 选择
-   **Read and write permissions**（工作流也需要能提交 `docs/status.json`）。
-
-4. **手动触发一次**
-
-   仓库 **Actions → WorkBuddy daily → Run workflow**，等 1~2 分钟，看 `docs/status.json` 是否更新、Pages 是否出数据。
-
-## 时间表
-
-- `cron: "*/30 * * * *"`（UTC 时间，每 30 分钟一次，全天 48 次）
-- 猫猫旅行的状态机：第一次运行出发 → 之后运行显示旅行中 → 到达后自动领奖 → 次日重复
-- 每日签到：当天已签到就跳过，未签到就领取
-
-> GitHub Actions 的 cron 在高峰期可能延迟几分钟到几十分钟，这是平台行为；对签到/旅行影响不大，因为脚本每次都先查状态再决定动作。
-
-## 本地运行（可选）
-
-如果不想依赖 Actions，也可以直接在本机（Windows 已配置好）运行：
-
-```powershell
-# 启动本地代理（开机自启已配置好）
-D:\workbuddy2api\start-proxy.cmd
-
-# 手动跑一次每日任务
-python scripts/run_daily.py
-```
-
-本机已有：
-- 代理：`D:\workbuddy2api\start-proxy.cmd`（登录 Windows 后自动隐藏启动）
-- 自动签到：代理已开启 `auto_checkin_enabled`（每天北京时间 0 点后自动查/领）
-- 自动猫猫旅行：代理已开启自动模式（前提：账号已在 WorkBuddy 成长中心领养猫猫，否则上游返回 `no_buddy`）
-
-## 安全与限制
-
-- **绝对不要**把 `account-*.json`、`index.json`、`accounts.b64` 提交到仓库或贴到 Issue；`.gitignore` 已屏蔽常见文件名。
-- 公开看板（`docs/status.json`）只包含「签到是否成功」「旅行状态/错误码」两类布尔或枚举信息，**不包含余额、账号 ID、UID、昵称、邮箱、令牌或本机路径**。
-- 仓库内置 `scripts/privacy_guard.py`，提交前扫描令牌、JWT、账号 ID、本地用户路径等敏感模式，命中即失败；GitHub 侧同时启用 Secret scanning 与 Push protection（若计划支持）。
-- Actions 工作流只在 `schedule` / `workflow_dispatch` 触发，不监听 `pull_request_target`，不向 fork 暴露 Secret；权限仅为 `contents: write`（用于提交状态文件）。
-- Secret 一旦泄露，请到 WorkBuddy 退出登录 / 重新登录使旧令牌失效，再重新生成 Secret。
-- 本项目依赖第三方包 [`workbuddy2api`](https://pypi.org/project/workbuddy2api/) 的非官方接口；WorkBuddy 改版后可能失效。
-- 签到、猫猫旅行、积分规则以上游为准；积分包有有效期。
-- GitHub 托管 runner 出口 IP 每次不同，如果上游风控，可能提示登录失效（401），重新登录并更新 Secret 即可。
-- `猫猫旅行` 需要账号已拥有/领养猫猫；若状态显示「未领养猫猫（no_buddy）」，请先在 WorkBuddy 的成长中心完成领养。
+- **同一账号不要在多地同时登录/刷新**：本机面板与云端 Actions 共用同一份账号会话，理论上存在同时刷新令牌互相失效的风险；如出现异常登录提示，优先保留一处使用。
+- 新账号的猫猫旅行目前返回 `adopt skipped (conversation threshold not reached)`：表示尚未达到领养猫猫的活跃度门槛，面板每日巡检会自动重试，达标后自动领养并开始旅行。
+- 第三方客户端存在账号风控风险，如上游提示 `11140 request illegal`（账号存在异常行为被限制），需走官方申诉或等自动解除。
+- DeepSeek 账号余额不足是独立问题，与 WorkBuddy Credits 无关。
+- `status.json` 中不含任何密钥或账号标识；`scripts/privacy_guard.py` 会在提交前扫描并拦截敏感内容（JWT、账号 ID、令牌、本机用户路径、余额字段等）。
 
 ## 目录
 
 ```
 .github/workflows/daily.yml   GitHub Actions 定时任务
-scripts/run_daily.py         每日任务编排（启动代理 → 签到 → 猫猫旅行 → 写脱敏状态）
-scripts/privacy_guard.py      提交前隐私扫描（令牌 / 账号 ID / 本地路径等）
+scripts/run_daily.py          每日任务编排（维护版面板：签到 → 猫猫旅行 → 写状态）
+scripts/privacy_guard.py      提交前隐私扫描
 docs/index.html               GitHub Pages 看板
 docs/status.json              定时任务产出的脱敏状态
-requirements.txt             workbuddy2api==2.0.9
+requirements.txt              （已不需要，Python 版不再使用）
 ```
