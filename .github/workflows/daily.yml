@@ -1,0 +1,70 @@
+name: WorkBuddy daily
+
+on:
+  schedule:
+    # GitHub Actions cron is UTC. Every 30 minutes, run check-in + cat travel.
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: workbuddy-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install workbuddy2api
+        run: python -m pip install --disable-pip-version-check "workbuddy2api==2.0.9"
+
+      - name: Restore WorkBuddy session
+        env:
+          WORKBUDDY_ACCOUNTS_B64: ${{ secrets.WORKBUDDY_ACCOUNTS_B64 }}
+        run: |
+          if [ -z "$WORKBUDDY_ACCOUNTS_B64" ]; then
+            echo "::error::Missing repository secret WORKBUDDY_ACCOUNTS_B64"
+            exit 1
+          fi
+          mkdir -p "$HOME/.workbuddy2api/accounts"
+          printf '%s' "$WORKBUDDY_ACCOUNTS_B64" | base64 -d > /tmp/accounts.zip
+          python - <<'PY'
+          import os, zipfile
+          dest = os.path.expanduser("~/.workbuddy2api/accounts")
+          with zipfile.ZipFile("/tmp/accounts.zip") as z:
+              z.extractall(dest)
+          print("restored files:", len(os.listdir(dest)))
+          PY
+          rm -f /tmp/accounts.zip
+
+      - name: Run daily check-in and cat travel
+        run: python scripts/run_daily.py
+
+      - name: Privacy guard (no secrets or personal data in published files)
+        run: python scripts/privacy_guard.py
+
+      - name: Commit dashboard status
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/status.json
+          if git diff --cached --quiet; then
+            echo "status unchanged"
+          else
+            git commit -m "chore: update status [skip ci]"
+            git push
+          fi
