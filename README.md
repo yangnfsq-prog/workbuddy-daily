@@ -33,9 +33,9 @@ GitHub Pages（docs/）──> 打开网站即可看到看板
 开启方式：仓库 **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / 目录 `/docs`**，保存后访问
 `https://<你的用户名>.github.io/<仓库名>/`。
 
-## 本机计划任务（当前实际运行方式）
+## 本机计划任务（可选备用，现已停用）
 
-不依赖 GitHub Actions 也能持续运行：Windows 计划任务每 30 分钟执行一次，跑完后通过 GitHub API 更新 `docs/status.json`。
+云端 GitHub Actions 已启用并成功运行，本机任务 `WorkBuddy Daily` 已停用，避免双跑和状态提交冲突。需要本机备用方案时可重新启用下面这套：
 
 - 任务名：`WorkBuddy Daily`（每 30 分钟）
 - 包装脚本：`D:\workbuddy2api\run-daily-and-publish.ps1`
@@ -48,7 +48,7 @@ GitHub Pages（docs/）──> 打开网站即可看到看板
 schtasks /Create /TN "WorkBuddy Daily" /TR "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"D:\workbuddy2api\run-daily-and-publish.ps1\"" /SC MINUTE /MO 30 /ST 00:00 /F
 ```
 
-> GitHub Actions 云端定时也是一条可选路线：本地开发树里有 `.github/workflows/daily.yml`，但上传工作流文件需要 GitHub 令牌具备 `workflow` 权限（在仓库 Settings → Actions 里配置好 Secret 后再授权上传即可）。
+> GitHub Actions 云端定时是当前主方案：每 30 分钟运行一次，使用仓库 Secret `WORKBUDDY_ACCOUNTS_B64` 还原会话，成功后提交 `docs/status.json`。
 
 ## 首次配置（换账号 / Fork 后必做）
 
