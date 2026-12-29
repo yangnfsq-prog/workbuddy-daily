@@ -35,7 +35,10 @@ TEXT_SUFFIXES = {
     ".py", ".md", ".html", ".htm", ".json", ".yml", ".yaml", ".txt", ".toml", ".cfg", ".ini",
 }
 ALLOWED_FILENAMES = {".gitignore", ".nojekyll", ".editorconfig"}
-SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
+# `panel` is the runner's untracked staging area (restored auth files, the
+# downloaded binary, runtime logs). None of it is committed; only docs/ and
+# scripts/ are published from this repository.
+SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules", "panel"}
 
 # docs/status.json must never contain these keys (recursively).
 FORBIDDEN_STATUS_KEYS = {
