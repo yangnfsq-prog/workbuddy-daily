@@ -130,11 +130,13 @@
     var action = travel.action ? String(travel.action) : '';
     var state = travel.state ? String(travel.state) : '';
     if (error === 'no_buddy') return { text: '未领养猫猫', cls: 'warn', sub: '需先在 WorkBuddy 成长中心领养' };
+    if (error === 'adopt_skipped' || action === 'adopt_skipped') return { text: '未达领养条件', cls: 'warn', sub: '活跃度达标后会自动领养并开始旅行' };
     if (error === 'disabled') return { text: '自动旅行未开启', cls: 'idle', sub: '' };
     if (error === 'authentication') return { text: '登录态失效', cls: 'bad', sub: '需重新登录 WorkBuddy' };
     if (error === 'outcome_unknown') return { text: '结果待确认', cls: 'warn', sub: '已做幂等保护，等待下次核对' };
     if (error) return { text: '异常', cls: 'bad', sub: error };
     if (action === 'departed') return { text: '已出发', cls: 'ok', sub: '猫猫出门旅行了' };
+    if (action === 'adopted') return { text: '已领养猫猫', cls: 'ok', sub: '下个时段自动出发旅行' };
     if (action === 'traveling' || state === 'traveling') return { text: '旅行中', cls: 'ok', sub: '到达后自动领取奖励' };
     if (action === 'claimed') return { text: '已领奖', cls: 'ok', sub: '旅行奖励已到账' };
     if (action === 'already_claimed') return { text: '已领奖', cls: 'ok', sub: '奖励已领取过' };
