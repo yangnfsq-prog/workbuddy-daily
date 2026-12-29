@@ -1,6 +1,6 @@
 {
   "service": "workbuddy-daily",
-  "updated_at": "2026-12-29T23:08:25+08:00",
+  "updated_at": "2026-12-29T23:14:42+08:00",
   "ok": true,
   "accounts": [
     {
@@ -12,10 +12,9 @@
       },
       "travel": {
         "ok": true,
-        "action": "adopt_skipped",
-        "state": "idle"
+        "action": "traveling",
+        "state": "traveling"
       }
     }
-  ],
-  "note": "新账号尚未达到猫猫领养条件，活跃度达标后会自动领养并开始旅行。"
+  ]
 }
