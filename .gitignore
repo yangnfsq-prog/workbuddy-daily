@@ -1,5 +1,6 @@
 # 千万不要提交任何账号、令牌、会话文件
 accounts/
+panel/
 *.session.json
 *.b64
 .env
