@@ -20,6 +20,7 @@ jobs:
     env:
       PYTHONIOENCODING: utf-8
       PYTHONUNBUFFERED: "1"
+      WORKBUDDY_API_KEY: ${{ secrets.WORKBUDDY_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,37 +28,41 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.12"
 
-      - name: Install workbuddy2api
-        run: python -m pip install --disable-pip-version-check "workbuddy2api==2.0.9"
-
-      - name: Restore WorkBuddy session
+      - name: Restore WorkBuddy account
         env:
-          WORKBUDDY_ACCOUNTS_B64: ${{ secrets.WORKBUDDY_ACCOUNTS_B64 }}
+          WORKBUDDY_AUTH_B64: ${{ secrets.WORKBUDDY_AUTH_B64 }}
         run: |
-          if [ -z "$WORKBUDDY_ACCOUNTS_B64" ]; then
-            echo "::error::Missing repository secret WORKBUDDY_ACCOUNTS_B64"
+          if [ -z "$WORKBUDDY_AUTH_B64" ]; then
+            echo "::error::Missing repository secret WORKBUDDY_AUTH_B64"
             exit 1
           fi
-          mkdir -p "$HOME/.workbuddy2api/accounts"
-          printf '%s' "$WORKBUDDY_ACCOUNTS_B64" | base64 -d > /tmp/accounts.zip
-          python - <<'PY'
-          import os, zipfile
-          dest = os.path.expanduser("~/.workbuddy2api/accounts")
-          with zipfile.ZipFile("/tmp/accounts.zip") as z:
-              z.extractall(dest)
-          print("restored files:", len(os.listdir(dest)))
-          PY
-          rm -f /tmp/accounts.zip
+          mkdir -p panel/auths
+          printf '%s' "$WORKBUDDY_AUTH_B64" | base64 -d > /tmp/auths.zip
+          unzip -o -q /tmp/auths.zip -d panel/auths
+          rm -f /tmp/auths.zip
+          ls -1 panel/auths
+
+      - name: Download maintained panel binary
+        run: |
+          cd panel
+          curl -fsSL --retry 3 -o wb2api.zip \
+            "https://github.com/misakano7545/workbuddy2api-panel/releases/download/v2026.12.28.2309/wb2api-panel-2026.12.28.2309-linux-amd64.zip"
+          unzip -o -q wb2api.zip
+          rm -f wb2api.zip
+          chmod +x wb2api
+          ls -la
 
       - name: Run daily check-in and cat travel
         run: python scripts/run_daily.py
 
-      - name: Privacy guard (no secrets or personal data in published files)
+      - name: Privacy guard
+        if: always()
         run: python scripts/privacy_guard.py
 
       - name: Commit dashboard status
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
