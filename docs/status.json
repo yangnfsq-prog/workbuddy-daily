@@ -1,6 +1,6 @@
 {
   "service": "workbuddy-daily",
-  "updated_at": "2026-12-30T05:53:27+08:00",
+  "updated_at": "2026-12-30T10:19:51+08:00",
   "ok": true,
   "accounts": [
     {
@@ -8,13 +8,12 @@
       "checkin": {
         "status": "checked",
         "checked": true,
-        "action": "claimed"
+        "action": "already_done"
       },
       "travel": {
         "ok": true,
-        "action": "claimed",
-        "state": "idle",
-        "reward_credit": 9
+        "action": "departed",
+        "state": "traveling"
       }
     }
   ]
