@@ -1,6 +1,6 @@
 {
   "service": "workbuddy-daily",
-  "updated_at": "2026-12-31T05:35:57+08:00",
+  "updated_at": "2026-12-31T06:50:50+08:00",
   "ok": true,
   "accounts": [
     {
@@ -8,11 +8,11 @@
       "checkin": {
         "status": "checked",
         "checked": true,
-        "action": "claimed"
+        "action": "already_done"
       },
       "travel": {
         "ok": true,
-        "action": "departed",
+        "action": "traveling",
         "state": "traveling"
       }
     }
