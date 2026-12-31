@@ -1,10 +1,14 @@
 {
   "service": "workbuddy-daily",
-  "updated_at": "2026-12-31T19:21:49+08:00",
+  "updated_at": "2026-12-31T19:35:16+08:00",
   "ok": true,
   "accounts": [
     {
       "label": "WorkBuddy CN #1",
+      "points": {
+        "available": 2483,
+        "total": 2624
+      },
       "checkin": {
         "status": "checked",
         "checked": true,
