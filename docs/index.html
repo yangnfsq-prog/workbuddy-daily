@@ -58,6 +58,7 @@
     .card h2 { margin: 0 0 14px; font-size: 16px; color: #b9c8e2; font-weight: 600; }
     .row { display: flex; align-items: center; justify-content: space-between; padding: 11px 0; border-top: 1px dashed rgba(138,154,181,.18); }
     .row:first-of-type { border-top: none; padding-top: 0; }
+    .points-box + .row { border-top: none; padding-top: 0; }
     .row .k { color: var(--muted); font-size: 14px; }
     .row .v { text-align: right; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid transparent; }
@@ -66,6 +67,16 @@
     .pill.bad { color: var(--bad); background: rgba(251,113,133,.1); border-color: rgba(251,113,133,.3); }
     .pill.idle { color: var(--muted); background: rgba(138,154,181,.1); border-color: rgba(138,154,181,.25); }
     .small { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .points-box {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      background: linear-gradient(135deg, rgba(96,165,250,.12), rgba(54,211,153,.08));
+      border: 1px solid rgba(96,165,250,.25); border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 12px;
+    }
+    .points-box .k { color: var(--muted); font-size: 13px; }
+    .pts-num { font-size: 30px; font-weight: 700; letter-spacing: .3px; color: #eaf2ff; line-height: 1.1; }
+    .pts-num.empty { color: var(--muted); font-size: 22px; font-weight: 600; }
+    .pts-total { color: var(--muted); font-size: 13px; margin-left: 4px; }
     footer { margin-top: 30px; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.9; }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
@@ -75,7 +86,7 @@
 <main>
   <header>
     <div class="brand"><span class="dot"></span> WorkBuddy 每日值守</div>
-    <div class="sub">自动签到 · 猫猫旅行 · 状态看板（隐私模式）</div>
+    <div class="sub">自动签到 · 猫猫旅行 · 积分看板</div>
   </header>
 
   <section class="hero">
@@ -151,6 +162,22 @@
       (info.sub ? '<div class="small">' + info.sub + '</div>' : '');
   }
 
+  function fmtNumber(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return '—';
+    var rounded = Math.round(value * 100) / 100;
+    return rounded.toLocaleString('en-US');
+  }
+
+  function pointsBox(points) {
+    if (!points || typeof points.available !== 'number') {
+      return '<div class="points-box"><div class="k">积分余额</div><div class="v"><span class="pts-num empty">—</span></div></div>';
+    }
+    var total = (typeof points.total === 'number' && points.total > 0)
+      ? '<span class="pts-total">/ ' + fmtNumber(points.total) + '</span>' : '';
+    return '<div class="points-box"><div class="k">积分余额</div><div class="v"><span class="pts-num">' +
+      fmtNumber(points.available) + '</span>' + total + '</div></div>';
+  }
+
   function render(data) {
     if (!data || typeof data !== 'object') throw new Error('bad status data');
     var overall = data.ok === true ? { text: '运行正常', cls: 'ok' } :
@@ -176,6 +203,7 @@
       var ti = travelInfo(account.travel);
       return '<div class="card">' +
         '<h2>' + (account.label || 'WorkBuddy') + '</h2>' +
+        pointsBox(account.points) +
         '<div class="row"><div class="k">每日签到</div><div class="v">' + pill(ci) + '</div></div>' +
         '<div class="row"><div class="k">猫猫旅行</div><div class="v">' + pill(ti) + '</div></div>' +
         '</div>';
