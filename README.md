@@ -17,11 +17,11 @@ GitHub Actions（每 30 分钟 / workflow_dispatch）
    │  3. scripts/run_daily.py：
    │       - 生成 config.json（仅监听 127.0.0.1，关闭面板自带定时器）
    │       - 启动 wb2api，等待 /healthz healthy >= 1
-   │       - GET /panel/api/overview 取账号列表与积分余额
+   │       - GET /panel/api/overview 取账号列表
    │       - 对每个账号 POST /panel/api/accounts/{uid}/checkin
    │       - POST /panel/api/travel_all 触发一次猫猫旅行巡检
    │       - 从面板日志解析旅行结果（领养 / 出发 / 待出发 / 已达上限等）
-   │       - 写 docs/status.json（签到、猫猫旅行、积分余额）
+   │       - 写脱敏后的 docs/status.json
    │       - 停止面板进程
    │  4. scripts/privacy_guard.py 隐私扫描
    │  5. 提交 docs/status.json 回仓库 → Pages 自动更新
@@ -29,13 +29,13 @@ GitHub Actions（每 30 分钟 / workflow_dispatch）
 看板网站：https://yangnfsq-prog.github.io/workbuddy-daily/
 ```
 
-账号凭证、UID、昵称、令牌不会进入 `status.json`；看板展示积分余额，因此该数值在公开仓库与网站可见。
+账号凭证、UID、昵称、积分余额都不会进入 `status.json`。
 
 ## 看板网站
 
 - 地址：https://yangnfsq-prog.github.io/workbuddy-daily/
 - 数据：`docs/status.json`，页面每 5 分钟自动刷新
-- 展示：积分余额（当前 / 总额）、签到状态（已签到 / 未签到 / 异常）、猫猫旅行状态（未达领养条件 / 已领养 / 已出发 / 旅行中 / 已领奖 / 今日已达上限）、最近更新时间
+- 只展示：签到状态（已签到 / 未签到 / 异常）、猫猫旅行状态（未达领养条件 / 已领养 / 已出发 / 旅行中 / 已领奖 / 今日已达上限）、最近更新时间
 
 ## 仓库 Secret 配置
 
@@ -89,7 +89,7 @@ $za.Dispose()
 - 新账号的猫猫旅行目前返回 `adopt skipped (conversation threshold not reached)`：表示尚未达到领养猫猫的活跃度门槛，面板每日巡检会自动重试，达标后自动领养并开始旅行。
 - 第三方客户端存在账号风控风险，如上游提示 `11140 request illegal`（账号存在异常行为被限制），需走官方申诉或等自动解除。
 - DeepSeek 账号余额不足是独立问题，与 WorkBuddy Credits 无关。
-- `status.json` 中不含任何密钥或账号标识；`scripts/privacy_guard.py` 会在提交前扫描并拦截敏感内容（JWT、账号 ID、令牌、本机用户路径等）。积分余额（`points`）为看板展示项，仓库公开，此数值对所有人可见。
+- `status.json` 中不含任何密钥或账号标识；`scripts/privacy_guard.py` 会在提交前扫描并拦截敏感内容（JWT、账号 ID、令牌、本机用户路径、余额字段等）。
 
 ## 目录
 
