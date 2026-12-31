@@ -189,21 +189,6 @@ def read_travel_states(uids: list[str]) -> dict[str, dict]:
     return states
 
 
-def _points_of(account: dict) -> dict:
-    """Project the panel overview's credit fields into the public points shape."""
-    def number(value):
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-    available = account.get("credits") if isinstance(account, dict) else None
-    total = account.get("credits_total") if isinstance(account, dict) else None
-    out: dict = {"available": None}
-    if number(available):
-        out["available"] = int(available) if float(available).is_integer() else round(float(available), 2)
-    if number(total) and total > 0:
-        out["total"] = int(total) if float(total).is_integer() else round(float(total), 2)
-    return out
-
-
 def run_daily() -> int:
     started = datetime.now(BEIJING).isoformat(timespec="seconds")
     result: dict = {"service": "workbuddy-daily", "updated_at": started, "ok": False, "accounts": []}
@@ -231,8 +216,7 @@ def run_daily() -> int:
         for index, account in enumerate(accounts, 1):
             uid = str(account["uid"])
             uids.append(uid)
-            # Points balance from the panel overview (public dashboard value).
-            entry: dict = {"label": f"WorkBuddy CN #{index}", "points": _points_of(account)}
+            entry: dict = {"label": f"WorkBuddy CN #{index}"}
 
             code, checkin = api(
                 "POST", "/panel/api/accounts/" + urllib.parse.quote(uid, safe="") + "/checkin", timeout=60.0
@@ -259,17 +243,6 @@ def run_daily() -> int:
                 time.sleep(2.0)
             for entry, uid in zip(result["accounts"], uids):
                 entry["travel"] = states.get(uid, {"ok": None, "state": "unknown"})
-
-        # Refresh balances once after check-in/travel so the dashboard shows the latest points.
-        code, fresh = api("GET", "/panel/api/overview", timeout=30.0)
-        fresh_by_uid = {}
-        if code == 200 and isinstance(fresh, dict):
-            for acc in fresh.get("accounts", []):
-                if isinstance(acc, dict) and acc.get("uid"):
-                    fresh_by_uid[str(acc["uid"])] = _points_of(acc)
-        for entry, uid in zip(result["accounts"], uids):
-            if uid in fresh_by_uid:
-                entry["points"] = fresh_by_uid[uid]
 
         result["ok"] = any_ok
         actions = [a.get("travel", {}).get("action") for a in result["accounts"]]
