@@ -1,6 +1,6 @@
 {
   "service": "workbuddy-daily",
-  "updated_at": "2026-12-31T11:14:59+08:00",
+  "updated_at": "2026-12-31T19:21:49+08:00",
   "ok": true,
   "accounts": [
     {
@@ -12,9 +12,8 @@
       },
       "travel": {
         "ok": true,
-        "action": "claimed",
-        "state": "idle",
-        "reward_credit": 9
+        "action": "daily_limit",
+        "state": "idle"
       }
     }
   ]
